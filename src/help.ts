@@ -36,9 +36,9 @@ export function printHelp(): void {
 
 ${b("PURPOSE")}
   Debug, inspect, and control Exocortex daemon instances from the shell.
-  The native ${b("exo")} internal tool starts/aborts subagents; this external CLI
-  handles administration, worktree targeting with --instance, socket/protocol
-  troubleshooting, and audio transcription.
+  The native ${b("exo")} internal tool handles subagents; this external CLI
+  handles administration (reading conversations, folders), worktree targeting
+  with --instance, socket/protocol troubleshooting, and audio transcription.
 
 ${b("USAGE")}
   exo status --instance browse-links                Inspect another daemon
