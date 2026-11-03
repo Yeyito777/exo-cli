@@ -3,9 +3,12 @@
 `exo-cli` is the external debugging and administration client for Exocortex
 daemons. It provides a stateless, shell-friendly interface to daemon sockets.
 
-The native `exo` internal tool starts/aborts subagents; it is not the daemon's
-administration API. Use this external CLI when you need to:
+The native `exo` internal tool handles subagents (start, message, status,
+abort) and daemon restarts; it is not the daemon's administration API. Use
+this external CLI when you need to:
 
+- read or search other conversations (`exo history <id>`, `exo list`,
+  `exo info <id>`);
 - inspect or control another daemon/worktree with `--instance`;
 - troubleshoot daemon sockets or protocol behavior from the shell;
 - script daemon operations outside an AI conversation; or

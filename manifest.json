@@ -1,7 +1,7 @@
 {
   "name": "exo",
   "bin": "./bin/exo",
-  "systemHint": "This external `exo` CLI is a daemon debugging/admin tool. The native `exo` only starts/aborts subagents; use this CLI for administration, worktree targeting, or transcription. See `exo -h`, `exo models`, and README.md. Subagents start in the configured global working directory; include the project's absolute directory when relevant. Never restart the main daemon.",
+  "systemHint": "This external `exo` CLI is a daemon debugging/admin tool. Use it to read other conversations (`exo history <id>`, `exo list`, `exo info <id>`); query the database read-only only when you need more, e.g. searching across conversations. Also use it for other administration, worktree targeting, or transcription; delegate subagents with the native `exo` tool. See `exo -h`, `exo models`, and README.md. Subagents start in the configured global working directory; include the project's absolute directory when relevant. Never restart the main daemon.",
   "display": {
     "label": "Exocortex CLI",
     "color": "#1d9bf0"
