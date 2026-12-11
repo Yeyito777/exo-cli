@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { parseArgs } from "./args";
+import { agentTurnRefusal, parseArgs } from "./args";
 
 describe("argument validation before connecting", () => {
   test("supports all providers and nested model namespaces in either flag order", () => {
@@ -49,5 +49,24 @@ describe("argument validation before connecting", () => {
     for (const flag of ["--custom-tool", "--internal-tool", "--external-tool"]) {
       expect(parseArgs(["send", `${flag}=anything`]).parseError).toContain("is retired");
     }
+  });
+});
+
+describe("exo send/queue inside an agent's turn", () => {
+  const turn = { EXOCORTEX_PARENT_CONV_ID: "1796998701822-gegwqn" };
+  test("refused, pointing at the native tool; --force lets a script through", () => {
+    for (const command of ["send", "queue"]) {
+      const refusal = agentTurnRefusal(command, false, turn);
+      expect(refusal).toContain(`exo ${command}: refused inside an agent's turn`);
+      expect(refusal).toContain("message {conversation: ID, text}");
+      expect(agentTurnRefusal(command, true, turn)).toBeNull();
+    }
+    expect(parseArgs(["queue", "x", "--force"]).force).toBe(true);
+    expect(parseArgs(["history", "x", "--force"]).parseError).toContain("--force is only valid");
+  });
+  test("reads, chrono soft-wake commands and shells outside the daemon are untouched", () => {
+    for (const command of ["history", "info", "list", "status"]) expect(agentTurnRefusal(command, false, turn)).toBeNull();
+    expect(agentTurnRefusal("send", false, { ...turn, CHRONO_OCCURRENCE_ID: "occ-1" })).toBeNull();
+    expect(agentTurnRefusal("queue", false, {})).toBeNull();
   });
 });

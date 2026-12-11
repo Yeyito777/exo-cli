@@ -36,6 +36,8 @@ export interface ParsedArgs {
   foreground: boolean;
   notifyParent: string | null;
   noNotify: boolean;
+  /** exo send/queue from inside an agent's turn, on purpose (see agentTurnRefusal). */
+  force: boolean;
   folderPath: string | null;
   autoTitle: boolean;
   fastMode: FastMode | null;
@@ -60,7 +62,7 @@ export function parseArgs(argv: string[]): ParsedArgs {
     effort: null, legacy: false, systemFile: null, mimeType: null, instance: null,
     repoRoot: null, json: false, full: false, stream: false, idOnly: false,
     timeout: 300_000, wantsHelp: false, version: false, endTiming: false,
-    detach: false, foreground: false, notifyParent: null, noNotify: false,
+    detach: false, foreground: false, notifyParent: null, noNotify: false, force: false,
     folderPath: null, autoTitle: false, fastMode: null, newConversationId: null,
     app: null, lifetime: null, base: null, tools: null, cwd: null, keep: false, apps: false, saved: false,
     parseError: null, parseErrorCode: 1,
@@ -75,7 +77,7 @@ export function parseArgs(argv: string[]): ParsedArgs {
   const flags: Record<string, keyof ParsedArgs> = {
     "--json": "json", "--full": "full", "--stream": "stream", "--id": "idOnly",
     "--legacy": "legacy", "--end": "endTiming", "--detach": "detach",
-    "--background": "detach", "--foreground": "foreground", "--no-notify": "noNotify",
+    "--background": "detach", "--foreground": "foreground", "--no-notify": "noNotify", "--force": "force",
     "--auto-title": "autoTitle", "--help": "wantsHelp", "-h": "wantsHelp",
     "--version": "version", "-v": "version", "--keep": "keep", "--apps": "apps", "--saved": "saved",
   };
@@ -191,6 +193,7 @@ export function parseArgs(argv: string[]): ParsedArgs {
     return fail("Conversation creation/delivery and --stream/--id options are only valid with exo send");
   }
   if (result.endTiming && command !== "queue") return fail("--end is only valid with exo queue");
+  if (result.force && command !== "send" && command !== "queue") return fail("--force is only valid with exo send or queue");
   if (result.mimeType && command !== "transcribe") return fail("--mime-type is only valid with exo transcribe");
   if (result.systemFile && command !== "llm" && command !== "run") return fail("--system-file is only valid with exo llm or exo run");
   if ((result.lifetime || result.base || result.tools || result.cwd || result.keep) && command !== "run") {
@@ -201,4 +204,24 @@ export function parseArgs(argv: string[]): ParsedArgs {
   if ((result.apps && command !== "list") || (result.saved && !(command === "list" && result.apps))) return fail("--apps and --saved are only valid with exo list");
   if (result.keep && result.lifetime === "ephemeral") return fail("--keep keeps the conversation; it cannot be combined with --lifetime ephemeral");
   return result;
+}
+
+/**
+ * Agents message other conversations with the native exo tool (message, or
+ * subagent with args.folder "/" for a new top-level one): it knows who sends,
+ * labels the message and tracks the reply. A shell inside an agent's turn
+ * (EXOCORTEX_PARENT_CONV_ID set) is refused `send`/`queue` unless --force.
+ * Chrono soft-wake commands (CHRONO_OCCURRENCE_ID) and shells outside the
+ * daemon (systemd timers, the owner's terminal) are not agent turns.
+ */
+export function agentTurnRefusal(subcommand: string | null, force: boolean, env: Record<string, string | undefined>): string | null {
+  if (subcommand !== "send" && subcommand !== "queue") return null;
+  if (force || !env.EXOCORTEX_PARENT_CONV_ID?.trim() || env.CHRONO_OCCURRENCE_ID?.trim()) return null;
+  return [
+    `exo ${subcommand}: refused inside an agent's turn. Use the native exo tool instead:`,
+    "  message {conversation: ID, text}   an existing conversation (\"parent\" for your parent)",
+    "  subagent PROMPT, args.folder \"/\"   a new top-level conversation",
+    "Your final text is a private work log; to answer the user, use send_user_message.",
+    "A script that must use the CLI (e.g. a background watcher) passes --force.",
+  ].join("\n");
 }

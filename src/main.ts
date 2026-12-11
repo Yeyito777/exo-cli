@@ -5,7 +5,7 @@ import {
   folderRemove, info, history, deleteConversation, abort, queue, rename,
   generateTitle, llm, transcribeAudio, status, type OutputOptions,
 } from "./commands";
-import { parseArgs } from "./args";
+import { agentTurnRefusal, parseArgs } from "./args";
 import { runApp, listApps } from "./app";
 import { isAbsolute, resolve } from "node:path";
 import { statSync } from "node:fs";
@@ -89,6 +89,11 @@ async function main(): Promise<number> {
     setRepoRootOverride(`${args.repoRoot ?? sourceRepoRoot()}/.worktrees/${args.instance}`);
   }
   const parent = process.env.EXOCORTEX_PARENT_CONV_ID?.trim() || null;
+  const refusal = agentTurnRefusal(args.subcommand, args.force, process.env);
+  if (refusal) {
+    process.stderr.write(`${refusal}\n`);
+    return 2;
+  }
   const opts: OutputOptions = {
     json: args.json, full: args.full, stream: args.stream, idOnly: args.idOnly,
     timeout: args.timeout,
@@ -153,3 +158,4 @@ main().then(code => { process.exitCode = code; }).catch(error => {
   process.stderr.write(`Error: ${error instanceof Error ? error.message : String(error)}\n`);
   process.exitCode = 1;
 });
+

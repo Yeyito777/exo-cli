@@ -36,9 +36,12 @@ export function printHelp(): void {
 
 ${b("PURPOSE")}
   Debug, inspect, and control Exocortex daemon instances from the shell.
-  The native ${b("exo")} internal tool handles subagents; this external CLI
-  handles administration (reading conversations, folders), worktree targeting
-  with --instance, socket/protocol troubleshooting, and audio transcription.
+  Agents talk to other conversations only with the native ${b("exo")} tool
+  (message, subagent); \`exo send\` and \`exo queue\` refuse inside an agent's
+  turn unless --force. This external CLI handles reading conversations
+  (history, info, list), folders, administration, worktree targeting with
+  --instance, socket/protocol troubleshooting, audio transcription, and
+  sends from shells and scripts outside agent turns.
 
 ${b("USAGE")}
   exo status --instance browse-links                Inspect another daemon
@@ -91,6 +94,7 @@ ${MODEL_FLAG_SUMMARY}
   --foreground                      Disable parent-agent auto-detach for send
   --notify-parent <id>              Notify a parent conversation on send completion
   --no-notify                       Detach send without parent notification
+  --force                           send/queue from inside an agent's turn anyway (scripts)
   --folder <path>                    Create the conversation in this sidebar folder, creating it if needed
   --auto-title                       Let the daemon title-generation job name the conversation
   --fast / --no-fast                 Enable/disable OpenAI fast service tier
@@ -99,9 +103,9 @@ ${MODEL_FLAG_SUMMARY}
   --version                         Print the CLI version without connecting
 
 ${b("SUBAGENTS")}
-  \`exo send\` starts or continues persisted conversation subagents. From inside
-  an Exocortex parent conversation it auto-detaches and notifies the parent
-  when done. \`--timeout\` controls how long this CLI waits; detached children
+  Agents start subagents with the native exo tool, not \`exo send\`. From a
+  script inside an agent's turn (--force), \`exo send\` auto-detaches and
+  notifies that conversation when done. \`--timeout\` controls how long this CLI waits; detached children
   continue in the daemon until they finish or are aborted.
 ${SUBAGENT_WORKING_DIRECTORY_GUIDANCE}
 
@@ -142,6 +146,7 @@ ${MODEL_FLAG_SUMMARY_SEND}
   --foreground                      Disable parent-agent auto-detach
   --notify-parent <id>              Notify a parent conversation on completion
   --no-notify                       Detach without parent notification
+  --force                           Send from inside an agent's turn anyway (scripts)
   --folder <path>                    Place the new conversation in a nested sidebar folder
   --auto-title                       Use daemon-owned title generation instead of a \`cli:\` title
   --fast / --no-fast                 Enable/disable OpenAI fast service tier
@@ -149,8 +154,9 @@ ${MODEL_FLAG_SUMMARY_SEND}
   --new-conversation-id <id>         Reserve an explicit ID; inspect before retrying creation
 
 ${b("SUBAGENT BEHAVIOR")}
-  When exo send is called from inside an Exocortex parent conversation, it
-  automatically runs detached and the daemon notifies the parent when done.
+  Inside an agent's turn exo send refuses: agents use the native exo tool.
+  With --force (a script started from a turn) it runs detached and the daemon
+  notifies that conversation when done.
 ${SUBAGENT_WORKING_DIRECTORY_GUIDANCE}
 
 ${b("SUBAGENT MODEL SELECTION")}
@@ -333,9 +339,14 @@ ${b("USAGE")}
   printf '%s' 'message' | exo queue <convId>       Queue for next turn
   printf '%s' 'message' | exo queue <convId> --end Queue for message-end
 
+Refused inside an agent's turn (agents use the native exo tool's message)
+unless --force; chrono soft-wake commands and shells outside the daemon are
+not agent turns.
+
 ${b("FLAGS")}
 ${INSTANCE_FLAG_SUMMARY}
   --end                             Deliver at message-end instead of next-turn
+  --force                           Queue from inside an agent's turn anyway (scripts)
   --legacy                          Explicitly allow an older target model
 `,
 
