@@ -2,6 +2,17 @@ import { describe, expect, test } from "bun:test";
 import { agentTurnRefusal, parseArgs } from "./args";
 
 describe("argument validation before connecting", () => {
+  test("limits --last to integer history windows the daemon accepts", () => {
+    expect(parseArgs(["history", "id", "--last", "1"])).toMatchObject({ last: 1, parseError: null });
+    expect(parseArgs(["--last=100", "history", "id", "--json"])).toMatchObject({ last: 100, json: true, parseError: null });
+    for (const value of ["", "-1", "0", "101", "2.5", "1e1", "Infinity"]) {
+      expect(parseArgs(["history", "id", `--last=${value}`]).parseError).toContain("--last");
+    }
+    expect(parseArgs(["history", "id", "--last"]).parseError).toContain("requires");
+    expect(parseArgs(["info", "id", "--last", "1"]).parseError).toContain("history");
+    expect(parseArgs(["history", "id", "--last=1", "--last=2"]).parseError).toContain("once");
+  });
+
   test("supports all providers and nested model namespaces in either flag order", () => {
     for (const provider of ["openai", "deepseek", "opencode", "openrouter"]) {
       expect(parseArgs(["send", "--provider", provider]).parseError).toBeNull();

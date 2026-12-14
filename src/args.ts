@@ -26,6 +26,7 @@ export interface ParsedArgs {
   repoRoot: string | null;
   json: boolean;
   full: boolean;
+  last?: number;
   stream: boolean;
   idOnly: boolean;
   timeout: number;
@@ -107,7 +108,7 @@ export function parseArgs(argv: string[]): ParsedArgs {
       result.fastMode = name === "--ultrafast" ? "ultrafast" : name === "--fast";
       continue;
     }
-    if (Object.hasOwn(values, name) || ["--model", "--provider", "--effort", "--timeout", "--lifetime", "--base", "--tools"].includes(name)) {
+    if (Object.hasOwn(values, name) || ["--model", "--provider", "--effort", "--last", "--timeout", "--lifetime", "--base", "--tools"].includes(name)) {
       const key = values[name] ?? name.slice(2);
       if (seen.has(key)) return fail(`${name} may only be provided once`);
       seen.add(key);
@@ -129,6 +130,11 @@ export function parseArgs(argv: string[]): ParsedArgs {
         const effort = value.trim().toLowerCase() as EffortLevel;
         if (!EFFORT_LEVELS.includes(effort)) return fail(`Unknown effort: ${effort}; expected ${EFFORT_LEVELS.join(", ")}`);
         result.effort = effort;
+      } else if (name === "--last") {
+        if (!/^\d+$/.test(value) || Number(value) < 1 || Number(value) > 100) {
+          return fail("--last must be a whole number of user turns from 1 to 100");
+        }
+        result.last = Number(value);
       } else if (name === "--timeout") {
         const milliseconds = Math.round(Number(value) * 1000);
         if (!/^\d+(?:\.\d{1,3})?$/.test(value) || !Number.isSafeInteger(milliseconds) || milliseconds < 1 || milliseconds > 2_147_483_647) {
@@ -181,6 +187,7 @@ export function parseArgs(argv: string[]): ParsedArgs {
   if (result.detach && result.foreground) return fail("--detach and --foreground cannot be combined");
   if (result.notifyParent && result.noNotify) return fail("--notify-parent and --no-notify cannot be combined");
   const command = result.subcommand;
+  if (result.last !== undefined && command !== "history") return fail("--last is only valid with exo history");
   if (result.conv && (result.folderPath || result.autoTitle || result.newConversationId)) {
     return fail("--folder, --auto-title, and --new-conversation-id are only valid when creating a new conversation");
   }

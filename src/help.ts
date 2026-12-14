@@ -57,7 +57,7 @@ ${b("COMMANDS")}
   jobs                              List running/done conversation jobs
   models                            Read daemon provider/model capabilities
   info <id>                         Conversation metadata
-  history <id>                      Conversation history
+  history <id> [--last N]           Conversation history
   delete <id>                       Delete a conversation
   abort <id>                        Abort an in-flight stream
   queue <id> [--end]                Queue stdin message for delivery
@@ -282,15 +282,17 @@ ${b("OUTPUT")}
 
   history: `${b("exo history")} <id> [flags]
 
-Show the full message history of a conversation.
+Show all messages or just the most recent user turns.
 
 ${b("USAGE")}
   exo history <convId>
+  exo history <convId> --last 3
   exo history <convId> --full
   exo history <convId> --json
 
 ${b("FLAGS")}
 ${INSTANCE_FLAG_SUMMARY}
+  --last N                          Newest N user turns (1–100) with their replies
   --json                            Output as JSON array of display entries
   --full                            Include thinking blocks and tool results
 

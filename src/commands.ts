@@ -16,6 +16,7 @@ import type {
   ConversationCreatedEvent,
   ConversationsListEvent,
   ConversationLoadedEvent,
+  ConversationInfoEvent,
   AckEvent,
   ConversationDeletedEvent,
   ConversationUpdatedEvent,
@@ -34,6 +35,7 @@ import { formatResponseAsJson, formatEntriesAsText, formatEntriesAsJson } from "
 export interface OutputOptions {
   json: boolean;
   full: boolean;
+  last?: number;
   stream: boolean;
   idOnly: boolean;
   timeout: number;
@@ -686,28 +688,42 @@ export async function folderRemove(conn: Connection, path: string, opts: OutputO
 
 // ── info ────────────────────────────────────────────────────────────
 
-export async function info(conn: Connection, convId: string, opts: OutputOptions): Promise<number> {
-  // Fetch both the summary (title, pinned, marked) and the loaded conversation
-  // (context tokens). Safe to fire in parallel: request() filters by reqId so
-  // responses won't cross-match even though they share the same connection.
-  const listReqId = nextReqId();
-  const loadReqId = nextReqId();
+async function loadHistory(conn: Connection, convId: string, timeout: number, last?: number) {
+  const reqId = nextReqId();
+  return conn.request<ConversationLoadedEvent>(
+    { type: "load_conversation", reqId, convId, ...(last === undefined ? {} : { turns: last, peek: true }) },
+    (e): e is ConversationLoadedEvent => e.type === "conversation_loaded" && e.reqId === reqId,
+    timeout,
+  );
+}
 
-  const [listEvent, loadEvent] = await Promise.all([
-    conn.request<ConversationsListEvent>(
-      { type: "list_conversations", reqId: listReqId },
-      (e): e is ConversationsListEvent => e.type === "conversations_list" && e.reqId === listReqId,
-      opts.timeout,
-    ),
-    conn.request<ConversationLoadedEvent>(
-      { type: "load_conversation", reqId: loadReqId, convId },
-      (e): e is ConversationLoadedEvent => e.type === "conversation_loaded" && e.reqId === loadReqId,
-      opts.timeout,
-    ),
+async function fetchInfo(conn: Connection, convId: string, timeout: number) {
+  const reqId = nextReqId();
+  try {
+    const event = await conn.request<ConversationInfoEvent>(
+      { type: "get_conversation_info", reqId, convId },
+      (e): e is ConversationInfoEvent => e.type === "conversation_info" && e.reqId === reqId,
+      timeout,
+    );
+    return { summary: event, loadEvent: event, messageCount: event.messageCount };
+  } catch (error) {
+    // A worktree may still run a daemon from before get_conversation_info.
+    if (!(error instanceof Error) || error.message !== "Unknown command: get_conversation_info") throw error;
+  }
+
+  const [sidebar, loadEvent] = await Promise.all([
+    fetchSidebarState(conn, timeout),
+    loadHistory(conn, convId, timeout, 1),
   ]);
+  const summary = sidebar.conversations.find(c => c.id === convId);
+  // Daemons predating pagination ignore turns and return the entire transcript.
+  const messageCount = loadEvent.historyTotalEntries
+    ?? loadEvent.entries.filter(entry => entry.type !== "system_instructions").length;
+  return { summary, loadEvent, messageCount };
+}
 
-  const summary = listEvent.conversations.find((c) => c.id === convId);
-  const messageCount = loadEvent.entries.filter(entry => entry.type !== "system_instructions").length;
+export async function info(conn: Connection, convId: string, opts: OutputOptions): Promise<number> {
+  const { summary, loadEvent, messageCount } = await fetchInfo(conn, convId, opts.timeout);
 
   if (opts.json) {
     process.stdout.write(JSON.stringify({
@@ -765,13 +781,18 @@ function entriesIncludingPendingAI(event: ConversationLoadedEvent): Conversation
 }
 
 export async function history(conn: Connection, convId: string, opts: OutputOptions): Promise<number> {
-  const reqId = nextReqId();
-  const event = await conn.request<ConversationLoadedEvent>(
-    { type: "load_conversation", reqId, convId },
-    (e): e is ConversationLoadedEvent => e.type === "conversation_loaded" && e.reqId === reqId,
-    opts.timeout,
-  );
-  const entries = entriesIncludingPendingAI(event);
+  const event = await loadHistory(conn, convId, opts.timeout, opts.last);
+  let entries = entriesIncludingPendingAI(event);
+  if (opts.last !== undefined && event.historyTotalEntries === undefined) {
+    // Older daemons ignore turns. Keep the pinned instructions as a paged load does.
+    let remaining = opts.last;
+    for (let i = entries.length - 1; i >= 0; i--) {
+      if (entries[i].type === "user" && --remaining === 0) {
+        entries = entries.filter((entry, index) => index >= i || entry.type === "system_instructions");
+        break;
+      }
+    }
+  }
 
   if (opts.json) {
     process.stdout.write(formatEntriesAsJson(entries) + "\n");

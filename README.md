@@ -18,6 +18,7 @@ this external CLI when you need to:
 exo status --instance browse-links
 exo list --instance browse-links
 exo history <conversation-id> --instance browse-links
+exo history <conversation-id> --last 3 --json
 exo transcribe recording.wav --mime-type audio/wav
 exo models --json
 exo --version

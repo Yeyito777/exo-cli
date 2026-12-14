@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { history, type OutputOptions } from "./commands";
+import { history, info, type OutputOptions } from "./commands";
 import type { Connection } from "./conn";
 import type { Command, ConversationLoadedEvent, Event } from "./shared/protocol";
 
@@ -51,10 +51,13 @@ function loadedEvent(overrides: Partial<ConversationLoadedEvent> = {}): Conversa
   };
 }
 
-function connectionReturning(event: ConversationLoadedEvent): Connection {
+function connectionReturning(event: ConversationLoadedEvent, last?: number): Connection {
   return {
     request: async (command: Command, match: (event: Event) => boolean) => {
-      expect(command).toMatchObject({ type: "load_conversation", convId: event.convId });
+      expect(command).toEqual({
+        type: "load_conversation", convId: event.convId, reqId: expect.any(String),
+        ...(last === undefined ? {} : { turns: last, peek: true }),
+      });
       const response = { ...event, reqId: command.reqId };
       expect(match(response)).toBe(true);
       return response;
@@ -66,6 +69,10 @@ async function captureHistory(
   event: ConversationLoadedEvent,
   overrides: Partial<OutputOptions> = {},
 ): Promise<string> {
+  return captureOutput(() => history(connectionReturning(event, overrides.last), event.convId, { ...baseOptions, ...overrides }));
+}
+
+async function captureOutput(run: () => Promise<number>): Promise<string> {
   const originalWrite = process.stdout.write;
   let output = "";
   process.stdout.write = ((chunk: string | Uint8Array) => {
@@ -74,7 +81,7 @@ async function captureHistory(
   }) as typeof process.stdout.write;
 
   try {
-    expect(await history(connectionReturning(event), event.convId, { ...baseOptions, ...overrides })).toBe(0);
+    expect(await run()).toBe(0);
   } finally {
     process.stdout.write = originalWrite;
   }
@@ -82,6 +89,20 @@ async function captureHistory(
 }
 
 describe("history", () => {
+  test("--last requests user turns and preserves pinned instructions, tool blocks and pending AI", async () => {
+    const entries = [
+      { type: "system_instructions" as const, text: "pinned" },
+      { type: "user" as const, text: "new" },
+      { type: "system" as const, text: "notice" },
+    ];
+    const current = loadedEvent({ entries, historyTotalEntries: 100 });
+    const old = loadedEvent({ entries: [entries[0], { type: "user", text: "old" }, ...entries.slice(1)] });
+    for (const event of [current, old]) {
+      expect(JSON.parse(await captureHistory(event, { last: 1, json: true }))).toEqual([...entries, { type: "ai", ...pendingAI }]);
+      expect(await captureHistory(event, { last: 1, full: true })).toContain("/workspace");
+    }
+  });
+
   test("keeps pinned instructions out of filtered text but includes them in full/JSON", async () => {
     const event = loadedEvent({ entries: [{ type: "system_instructions", text: "Pinned instructions" }] });
     expect(await captureHistory(event)).not.toContain("Pinned instructions");
@@ -126,5 +147,46 @@ describe("history", () => {
     const output = await captureHistory(event, { json: true });
 
     expect(JSON.parse(output)).toEqual(event.entries);
+  });
+});
+
+describe("info", () => {
+  const data = {
+    convId: "conv-1", title: "Test", model: "gpt-5.6-sol", provider: "openai", effort: "high",
+    fastMode: "ultrafast", contextTokens: 0, messageCount: 120, pinned: true, marked: false,
+    streaming: true, createdAt: 1, updatedAt: 2, queuedMessages: [{ text: "more", timing: "next-turn" }],
+  } as const;
+
+  test("requests only metadata and preserves the JSON object", async () => {
+    const conn = {
+      request: async (command: Command, match: (event: Event) => boolean) => {
+        expect(command).toMatchObject({ type: "get_conversation_info", convId: data.convId });
+        const event = { ...data, type: "conversation_info" as const, reqId: command.reqId, queuedMessages: [...data.queuedMessages] };
+        expect(match(event)).toBe(true);
+        expect(match({ ...event, reqId: "other" })).toBe(false);
+        return event;
+      },
+    } as unknown as Connection;
+    expect(JSON.parse(await captureOutput(() => info(conn, data.convId, { ...baseOptions, json: true })))).toEqual(data);
+    const text = await captureOutput(() => info(conn, data.convId, baseOptions));
+    expect(text).toContain("Messages:     120");
+    expect(text).toContain("Queued:       1 message(s)");
+  });
+
+  test("only an unknown command falls back to a one-turn peek and the legacy summary", async () => {
+    const calls: string[] = [];
+    const conn = {
+      request: async (command: Command) => {
+        calls.push(command.type);
+        if (command.type === "get_conversation_info") throw new Error("Unknown command: get_conversation_info");
+        if (command.type === "list_conversations") return { conversations: [{ ...data, id: data.convId, messageCount: 999 }] };
+        expect(command).toMatchObject({ type: "load_conversation", turns: 1, peek: true });
+        return { ...loadedEvent(), ...data, historyTotalEntries: 120 };
+      },
+    } as unknown as Connection;
+    expect(JSON.parse(await captureOutput(() => info(conn, data.convId, { ...baseOptions, json: true })))).toEqual(data);
+    expect(calls).toEqual(["get_conversation_info", "list_conversations", "load_conversation"]);
+    const missing = { request: async (cmd: Command) => { throw new Error("not found on " + cmd.type); } } as unknown as Connection;
+    await expect(info(missing, data.convId, baseOptions)).rejects.toThrow("not found on get_conversation_info");
   });
 });

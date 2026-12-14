@@ -95,7 +95,7 @@ async function main(): Promise<number> {
     return 2;
   }
   const opts: OutputOptions = {
-    json: args.json, full: args.full, stream: args.stream, idOnly: args.idOnly,
+    json: args.json, full: args.full, last: args.last, stream: args.stream, idOnly: args.idOnly,
     timeout: args.timeout,
     detached: args.detach || (Boolean(parent) && !args.foreground && args.conv !== parent),
     notifyParent: args.noNotify ? null : (args.notifyParent ?? parent),

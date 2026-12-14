@@ -88,10 +88,19 @@ export interface ListConversationsCommand {
   reqId?: string;
 }
 
+/** Read one conversation without loading its history, subscribing or changing unread state. */
+export interface GetConversationInfoCommand {
+  type: "get_conversation_info";
+  reqId?: string;
+  convId: string;
+}
+
 export interface LoadConversationCommand {
   type: "load_conversation";
   reqId?: string;
   convId: string;
+  turns?: number;
+  peek?: true;
 }
 
 export interface SetModelCommand {
@@ -349,6 +358,7 @@ export type Command =
   | SubscribeCommand
   | UnsubscribeCommand
   | ListConversationsCommand
+  | GetConversationInfoCommand
   | LoadConversationCommand
   | DeleteConversationCommand
   | RenameConversationCommand
@@ -489,6 +499,14 @@ export interface QueuedMessageInfo {
   timing: QueueTiming;
 }
 
+export interface ConversationInfoEvent extends
+  Pick<ConversationLoadedEvent, "reqId" | "convId" | "provider" | "model" | "effort" | "fastMode" | "contextTokens" | "queuedMessages">,
+  Pick<ConversationSummary, "title" | "pinned" | "marked" | "streaming" | "createdAt" | "updatedAt"> {
+  type: "conversation_info";
+  /** Committed display entries excluding pinned instructions, after folding tool rounds. */
+  messageCount: number;
+}
+
 export interface ConversationLoadedEvent {
   type: "conversation_loaded";
   reqId?: string;
@@ -497,7 +515,8 @@ export interface ConversationLoadedEvent {
   model: ModelId;
   effort: EffortLevel;
   fastMode?: FastMode;
-  /** All messages in display order, excluding the currently in-flight assistant snapshot. */
+  historyTotalEntries?: number;
+  /** Requested messages in display order, excluding the currently in-flight assistant snapshot. */
   entries: DisplayEntry[];
   /** Live assistant snapshot for actively streaming conversations. */
   pendingAI?: AIMessagePayload;
@@ -666,6 +685,7 @@ export type Event =
   | UsageUpdateEvent
   | ConversationsListEvent
   | ConversationLoadedEvent
+  | ConversationInfoEvent
   | ConversationUpdatedEvent
   | ConversationDeletedEvent
   | ConversationRestoredEvent
