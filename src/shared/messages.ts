@@ -36,9 +36,9 @@ export type ModelId = string;
 
 // ── Effort ─────────────────────────────────────────────────────────
 
-export type EffortLevel = "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max" | "ultra";
+export type EffortLevel = "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max" | "ultra" | "persistent";
 
-export const EFFORT_LEVELS: readonly EffortLevel[] = ["none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra"];
+export const EFFORT_LEVELS: readonly EffortLevel[] = ["none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra", "persistent"];
 export const DEFAULT_EFFORT: EffortLevel = "high";
 
 // ── Image attachments ──────────────────────────────────────────────

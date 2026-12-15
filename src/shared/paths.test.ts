@@ -40,6 +40,12 @@ describe("path targeting", () => {
     expect(socketPath("win32")).toBe("\\\\.\\pipe\\exocortexd-browse-links");
   });
 
+  test("matches the daemon short socket for long worktree paths", () => {
+    setWorktreeOverride("persistent-effort");
+    setRepoRootOverride(join(tmpdir(), "long".repeat(30)));
+    expect(socketPath("linux")).toMatch(/exocortexd-\w+-[0-9a-f]{16}\.sock$/);
+  });
+
   test("clearing override restores the main source checkout", () => {
     setWorktreeOverride("browse-links");
     setRepoRootOverride(join(sourceRepoRoot(), ".worktrees", "browse-links"));
