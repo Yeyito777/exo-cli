@@ -210,7 +210,7 @@ export interface UndoDeleteCommand {
   reqId?: string;
 }
 
-export type QueueTiming = "next-turn" | "message-end";
+export type QueueTiming = "steer" | "next-turn" | "message-end";
 
 export interface QueueMessageCommand {
   delegation?: boolean;

@@ -330,15 +330,12 @@ ${INSTANCE_FLAG_SUMMARY}
   queue: `${b("exo queue")} <id> [--end]
 
 Queue an exact UTF-8 message from stdin for delivery to a conversation. Inline
-message arguments are not accepted. The message is held by the daemon and
-injected automatically — either before the next AI turn (default) or appended
-after the current response finishes (--end).
-
-Useful when a conversation is actively streaming and \`exo send\` would fail
-with "Already streaming".
+message arguments are not accepted. An idle conversation starts immediately.
+A busy one receives the message at its next tool call. If there are no more
+calls, or you pass --end, it receives the message after the response ends.
 
 ${b("USAGE")}
-  printf '%s' 'message' | exo queue <convId>       Queue for next turn
+  printf '%s' 'message' | exo queue <convId>       Queue for the next tool call
   printf '%s' 'message' | exo queue <convId> --end Queue for message-end
 
 Refused inside an agent's turn (agents use the native exo tool's message)
@@ -347,7 +344,7 @@ not agent turns.
 
 ${b("FLAGS")}
 ${INSTANCE_FLAG_SUMMARY}
-  --end                             Deliver at message-end instead of next-turn
+  --end                             Deliver after the current response finishes
   --force                           Queue from inside an agent's turn anyway (scripts)
   --legacy                          Explicitly allow an older target model
 `,

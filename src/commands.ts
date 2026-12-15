@@ -416,7 +416,7 @@ export async function send(
         ...(opts.stream ? { type: "message_queued" } : {}),
         convId, queued: true, timing: "next-turn",
       }) + "\n");
-      else process.stdout.write("Conversation is busy — message queued for next turn.\n");
+      else process.stdout.write("Conversation is busy — queued for the next tool call or the end of the response.\n");
       return 0;
     }
     throw err;
