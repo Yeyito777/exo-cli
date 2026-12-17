@@ -490,7 +490,7 @@ export interface AIMessagePayload {
 
 export type DisplayEntry =
   | { type: "system_instructions"; text: string }
-  | { type: "user"; text: string; images?: ImageAttachment[] }
+  | { type: "user"; text: string; images?: ImageAttachment[]; metadata?: MessageMetadata | null }
   | { type: "ai"; blocks: Block[]; metadata: MessageMetadata | null }
   | { type: "system"; text: string; color?: string };
 

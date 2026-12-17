@@ -88,6 +88,7 @@ export type Block = ThinkingBlock | TextBlock | ToolCallBlock | ToolResultBlock;
  * rendered by the client.
  */
 export interface MessageMetadata {
+  automation?: { kind: string; sourceId?: string };
   /** When the client sent this message. Client-originated. */
   startedAt: number;
   /** When the daemon finished. Null while streaming. */

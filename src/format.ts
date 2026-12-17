@@ -76,11 +76,14 @@ export function formatEntriesAsText(entries: DisplayEntry[], full: boolean): str
           parts.push(entry.text, "");
         }
         break;
-      case "user":
-        parts.push(`\x1b[1;34m▶ You\x1b[0m`);
-        parts.push(entry.text);
-        parts.push("");
+      case "user": {
+        const source = entry.metadata?.automation;
+        const label = source?.kind === "exo_send"
+          ? (source.sourceId ? `exo:${source.sourceId}` : "Exo delegation")
+          : source?.kind ?? "You";
+        parts.push(`\x1b[1;34m▶ ${label}\x1b[0m`, entry.text, "");
         break;
+      }
       case "ai":
         parts.push(`\x1b[1;32m▶ Assistant\x1b[0m`);
         parts.push(formatBlocksAsText(entry.blocks, full));
