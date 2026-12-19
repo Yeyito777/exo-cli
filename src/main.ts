@@ -5,6 +5,7 @@ import {
   folderRemove, info, history, deleteConversation, abort, queue, rename,
   generateTitle, llm, transcribeAudio, status, type OutputOptions,
 } from "./commands";
+import { announceReset, listAnnouncedResets, parseAnnounceArgs, type AnnounceRequest } from "./usage";
 import { agentTurnRefusal, parseArgs } from "./args";
 import { runApp, listApps } from "./app";
 import { isAbsolute, resolve } from "node:path";
@@ -40,6 +41,7 @@ async function main(): Promise<number> {
   let system = DEFAULT_SYSTEM_PROMPT;
   let appSystem: string | null = null;
   let cwd: string | null = null;
+  let announce: AnnounceRequest | null = null;
   try {
     if (args.subcommand === "run") {
       if (args.positionals.length) throw new Error("run prompt must be provided via stdin; inline prompt is not accepted");
@@ -73,6 +75,8 @@ async function main(): Promise<number> {
       if (["ls", "tree"].includes(action) && rest.length > 1) throw new Error(`Usage: exo folder ${action} [path]`);
       if (["mkdir", "rm"].includes(action) && !rest.length) throw new Error(`Usage: exo folder ${action} <path>`);
       if (action === "mv" && rest.length < 2) throw new Error("Usage: exo folder mv <source...> <dest>");
+    } else if (args.subcommand === "usage") {
+      announce = parseAnnounceArgs(args.positionals, args);
     } else if (args.positionals.length) throw new Error(`exo ${args.subcommand} does not accept positional arguments`);
   } catch (error) {
     process.stderr.write(`Error: ${error instanceof Error ? error.message : String(error)}\n`);
@@ -133,6 +137,7 @@ async function main(): Promise<number> {
       case "generate-title": return await generateTitle(conn, id, opts);
       case "llm": return await llm(conn, payload!, system, args.provider, args.model, opts);
       case "transcribe": return await transcribeAudio(conn, id, args.mimeType, opts);
+      case "usage": return announce ? await announceReset(conn, announce, opts) : await listAnnouncedResets(conn, opts);
       case "queue": return await queue(conn, id, payload!, args.endTiming ? "message-end" : "next-turn", args.legacy, opts);
       case "send": return await send(conn, payload!, args.conv, args.provider, args.model, opts);
       case "folder": {

@@ -66,6 +66,7 @@ ${b("COMMANDS")}
   llm [--system-file <path>]        One-shot LLM from stdin
   run [--tools ...] [--cwd ...]     One-shot app conversation from stdin (app API)
   transcribe <audio-file>           Transcribe audio through exocortexd
+  usage [announce <provider> ...]   List or set announced weekly-limit resets
   status                            Check if daemon is running
   help [command]                    Show help
 
@@ -391,6 +392,26 @@ ${INSTANCE_FLAG_SUMMARY}
 
 ${b("OUTPUT")}
   Default: transcript text.
+`,
+
+  usage: `${b("exo usage")} [announce <provider> --by <time> [--url URL] [--note TEXT] | --clear]
+
+Announced weekly-limit resets: a reset the provider's staff announced ahead of
+time. It shows beside that provider's weekly usage bar until the reset lands,
+or 6 hours after its time without one.
+
+${b("USAGE")}
+  exo usage                                                     List them
+  exo usage announce openai --by 2026-12-20T16:00-08:00 --url https://x.com/…
+  exo usage announce claude --clear
+
+${b("FLAGS")}
+${INSTANCE_FLAG_SUMMARY}
+  --by <time>                       When it is due: ISO 8601 with an offset (Z, -08:00)
+  --url <url>                       Where it was announced
+  --note <text>                     A short note
+  --clear                           Remove the provider's announcement
+  --json                            Output every announcement as JSON
 `,
 
   status: `${b("exo status")} [flags]

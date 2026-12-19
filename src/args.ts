@@ -4,7 +4,7 @@ import type { EffortLevel, FastMode, ModelId, ProviderId } from "./shared/protoc
 
 const COMMANDS = new Set([
   "send", "list", "jobs", "models", "folder", "info", "history", "delete", "abort",
-  "queue", "rename", "generate-title", "llm", "transcribe", "status", "run", "help",
+  "queue", "rename", "generate-title", "llm", "transcribe", "status", "run", "usage", "help",
 ]);
 const APP_LIFETIMES = ["saved", "temporary", "ephemeral"] as const;
 const APP_SYSTEM_BASES = ["none", "agent", "full"] as const;
@@ -53,6 +53,11 @@ export interface ParsedArgs {
   keep: boolean;
   apps: boolean;
   saved: boolean;
+  /** exo usage announce: when the reset is due (ISO 8601 with an offset), where, and a note. */
+  by: string | null;
+  url: string | null;
+  note: string | null;
+  clear: boolean;
   parseError: string | null;
   parseErrorCode: number;
 }
@@ -66,6 +71,7 @@ export function parseArgs(argv: string[]): ParsedArgs {
     detach: false, foreground: false, notifyParent: null, noNotify: false, force: false,
     folderPath: null, autoTitle: false, fastMode: null, newConversationId: null,
     app: null, lifetime: null, base: null, tools: null, cwd: null, keep: false, apps: false, saved: false,
+    by: null, url: null, note: null, clear: false,
     parseError: null, parseErrorCode: 1,
   };
   const fail = (message: string, code = 1) => {
@@ -80,13 +86,14 @@ export function parseArgs(argv: string[]): ParsedArgs {
     "--legacy": "legacy", "--end": "endTiming", "--detach": "detach",
     "--background": "detach", "--foreground": "foreground", "--no-notify": "noNotify", "--force": "force",
     "--auto-title": "autoTitle", "--help": "wantsHelp", "-h": "wantsHelp",
-    "--version": "version", "-v": "version", "--keep": "keep", "--apps": "apps", "--saved": "saved",
+    "--version": "version", "-v": "version", "--keep": "keep", "--apps": "apps", "--saved": "saved", "--clear": "clear",
   };
   const values: Record<string, keyof ParsedArgs> = {
     "--conv": "conv", "-c": "conv", "--system-file": "systemFile",
     "--mime-type": "mimeType", "--instance": "instance", "--repo-root": "repoRoot",
     "--folder": "folderPath", "--notify-parent": "notifyParent",
     "--new-conversation-id": "newConversationId", "--app": "app", "--cwd": "cwd",
+    "--by": "by", "--url": "url", "--note": "note",
   };
 
   for (let i = 0; i < argv.length; i++) {
@@ -209,6 +216,8 @@ export function parseArgs(argv: string[]): ParsedArgs {
   if (result.app && command !== "run" && !(command === "list" && result.apps)) return fail("--app is only valid with exo run or exo list --apps");
   if (result.app && !/^[a-z0-9][a-z0-9-]{0,39}$/.test(result.app)) return fail("--app must be lowercase letters, digits and dashes (at most 40)");
   if ((result.apps && command !== "list") || (result.saved && !(command === "list" && result.apps))) return fail("--apps and --saved are only valid with exo list");
+  if ((result.by || result.url || result.note || result.clear) && command !== "usage") return fail("--by, --url, --note and --clear are only valid with exo usage announce");
+  if (result.clear && (result.by || result.url || result.note)) return fail("--clear cannot be combined with --by, --url or --note");
   if (result.keep && result.lifetime === "ephemeral") return fail("--keep keeps the conversation; it cannot be combined with --lifetime ephemeral");
   return result;
 }

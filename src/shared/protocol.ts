@@ -268,6 +268,16 @@ export interface TranscribeAudioCommand {
   mimeType: string;
 }
 
+export interface AnnounceResetCommand {
+  type: "announce_reset";
+  reqId?: string;
+  provider?: ProviderId;
+  /** When it is due (ms); null clears. Omitted: only list. */
+  landsBy?: number | null;
+  url?: string | null;
+  note?: string | null;
+}
+
 export interface LoginCommand {
   type: "login";
   reqId?: string;
@@ -369,6 +379,7 @@ export type Command =
   | QueueMessageCommand
   | LlmCompleteCommand
   | TranscribeAudioCommand
+  | AnnounceResetCommand
   | ClientCapabilitiesCommand
   | AppRunCommand
   | ListAppConversationsCommand;
@@ -617,6 +628,19 @@ export interface TranscriptionResultEvent {
   text: string;
 }
 
+export interface AnnouncedReset {
+  landsBy: number;
+  setAt: number;
+  url?: string;
+  note?: string;
+}
+
+export interface AnnouncedResetsEvent {
+  type: "announced_resets";
+  reqId?: string;
+  resets: Partial<Record<ProviderId, AnnouncedReset>>;
+}
+
 export interface AuthStatusEvent {
   type: "auth_status";
   reqId?: string;
@@ -700,6 +724,7 @@ export type Event =
   | LlmCompleteResultEvent
   | SystemPromptEvent
   | TranscriptionResultEvent
+  | AnnouncedResetsEvent
   | AuthStatusEvent
   | AppWelcomeEvent
   | TurnResultEvent
