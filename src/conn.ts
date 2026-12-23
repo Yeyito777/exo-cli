@@ -15,7 +15,8 @@ import type { Command, Event } from "./shared/protocol";
 
 export class Connection {
   private socket: Socket | null = null;
-  private buffer = "";
+  /** Pieces of a line not ended yet. */
+  private partial: string[] = [];
   private decoder = new StringDecoder("utf8");
   private listeners: Array<(event: Event) => void> = [];
   private disconnectListeners = new Set<(error: Error) => void>();
@@ -47,7 +48,7 @@ export class Connection {
       socket.on("connect", () => {
         clearTimeout(timer);
         this.socket = socket;
-        this.buffer = "";
+        this.partial = [];
         this.decoder = new StringDecoder("utf8");
         resolved = true;
         resolve();
@@ -166,12 +167,16 @@ export class Connection {
   }
 
   private onData(data: Buffer | string): void {
-    this.buffer += typeof data === "string" ? data : this.decoder.write(data);
+    const lines = (typeof data === "string" ? data : this.decoder.write(data)).split("\n");
+    // A whole chat is one line of up to a hundred megabytes: look for its end
+    // only in what is new.
+    this.partial.push(lines[0]!);
+    if (lines.length === 1) return;
+    lines[0] = this.partial.join("");
+    this.partial = [lines.pop()!];
 
-    let idx: number;
-    while ((idx = this.buffer.indexOf("\n")) !== -1) {
-      const line = this.buffer.slice(0, idx).trim();
-      this.buffer = this.buffer.slice(idx + 1);
+    for (const raw of lines) {
+      const line = raw.trim();
       if (!line) continue;
       let event: Event;
       try { event = JSON.parse(line) as Event; } catch {

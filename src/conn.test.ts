@@ -17,6 +17,20 @@ describe("socket transport", () => {
     }
   });
 
+  test("a line of many megabytes is read once, however many pieces it comes in", () => {
+    const text = "é long ".repeat(3_000_000);
+    const bytes = Buffer.from(`${JSON.stringify({ type: "text_chunk", convId: "test", text })}\n${JSON.stringify({ type: "pong" })}\n`);
+    const conn = new Connection();
+    const events: Event[] = [];
+    conn.onEvent(event => events.push(event));
+    const started = performance.now();
+    for (let at = 0; at < bytes.length; at += 65_536) (conn as any).onData(bytes.subarray(at, at + 65_536));
+    expect(events.map(event => event.type)).toEqual(["text_chunk", "pong"]);
+    expect((events[0] as any).text === text).toBe(true);
+    // Searched from its start for each piece, it takes several seconds.
+    expect(performance.now() - started).toBeLessThan(1_500);
+  });
+
   test("handles fragmented Unicode and matches correlated requests over a real socket", async () => {
     await withDaemon((command, socket) => {
       const bytes = Buffer.from(JSON.stringify({ type: "text_chunk", convId: "test", text: "🐋 café" }) + "\n");
