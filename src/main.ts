@@ -21,6 +21,17 @@ async function main(): Promise<number> {
     process.stderr.write(`Error: ${args.parseError}\n`);
     return args.parseErrorCode;
   }
+  // A reader such as head can finish while a large read result is draining.
+  // Only handle stdout here: a broken daemon socket is still a failure.
+  if (args.wantsHelp || args.version || args.subcommand === "help" ||
+      ["list", "jobs", "tasks", "info", "history", "models", "status"].includes(args.subcommand ?? "") ||
+      (args.subcommand === "folder" && ["ls", "tree"].includes(args.positionals[0] ?? "ls")) ||
+      (args.subcommand === "usage" && args.positionals[0] !== "announce")) {
+    process.stdout.on("error", (error: NodeJS.ErrnoException) => {
+      if (error.code === "EPIPE") process.exit(0);
+      throw error;
+    });
+  }
   if (args.version) { process.stdout.write(`exo ${version}\n`); return 0; }
   if (args.wantsHelp || args.subcommand === "help") {
     const topic = args.subcommand === "help" ? args.positionals[0] : args.subcommand;

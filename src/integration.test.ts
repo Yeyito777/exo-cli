@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { describe, expect, test } from "bun:test";
 import { send } from "./commands";
-import { capture, emit, options, runCli, withDaemon } from "./test-utils";
+import { capture, cliEntry, emit, options, runCli, withDaemon } from "./test-utils";
 import type { Command } from "./shared/protocol";
 import type { Socket } from "node:net";
 
@@ -179,6 +179,38 @@ describe("isolated daemon integration", () => {
       const explicit = await runCli([...args, "models", "--json"], "", undefined, { EXOCORTEX_SOCKET: join(root, "missing.sock") });
       expect(explicit.code).toBe(0);
       expect(commands.length).toBe(2);
+    });
+  });
+
+  test.skipIf(process.platform === "win32")("list and history tolerate early readers under pipefail", async () => {
+    const title = "x".repeat(512);
+    await withDaemon((command, socket) => {
+      if (command.type === "list_conversations") {
+        const row = {
+          id: "fixture", title, model: "test", effort: "high" as const, createdAt: 0, updatedAt: 0,
+          messageCount: 1, marked: false, pinned: false, streaming: false, unread: false, sortOrder: 0,
+        };
+        emit(socket, { type: "conversations_list", reqId: command.reqId, conversations: Array(4096).fill(row) });
+      } else if (command.type === "load_conversation") {
+        emit(socket, {
+          type: "conversation_loaded", reqId: command.reqId, convId: command.convId,
+          model: "test", effort: "high", contextTokens: null,
+          entries: [{ type: "user", text: title.repeat(4096) }],
+        });
+      }
+    }, async ({ endpoint }) => {
+      for (const command of [["list"], ["list", "--json"], ["history", "fixture"], ["history", "fixture", "--json"]]) {
+        const child = Bun.spawn([
+          "bash", "-o", "pipefail", "-c", '"$@" | head -c 1', "pipe-test",
+          process.execPath, cliEntry, ...command, "--timeout=2",
+        ], { stdout: "pipe", stderr: "pipe", env: { ...process.env, EXOCORTEX_SOCKET: endpoint } });
+        const [code, output, errors] = await Promise.all([
+          child.exited, new Response(child.stdout).text(), new Response(child.stderr).text(),
+        ]);
+        expect(errors).toBe("");
+        expect(code).toBe(0);
+        expect(output).toHaveLength(1);
+      }
     });
   });
 
