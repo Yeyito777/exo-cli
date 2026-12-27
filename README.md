@@ -46,6 +46,11 @@ Run `exo -h` for the complete command reference.
 `exo jobs` lists running or unread conversations. For `tasks`, `info` and
 `history`, `-c ID` or `--conv ID` can replace the positional conversation ID.
 
+`exo history` requests a peek so current daemons preserve unread state.
+Older daemons may ignore this flag. For compact transcripts, use `--full`
+to fetch the displayed tool results, including with `--json`. Without
+`--full`, JSON preserves the daemon's original display entries.
+
 What `send` and `queue` deliver is never shown as the owner's own message: the
 daemon stores it as an automated Exo delegation, from the conversation running
 the CLI (`EXOCORTEX_PARENT_CONV_ID`, sent as `sender`) when there is one.

@@ -318,8 +318,8 @@ ${b("USAGE")}
 ${b("FLAGS")}
 ${CONVERSATION_READ_FLAGS}
   --last N                          Newest N user turns (1–100) with their replies
-  --json                            Output as JSON array of display entries
-  --full                            Include thinking blocks and tool results
+  --json                            Output display entries as JSON (may omit tool output)
+  --full                            Include thinking and fetch tool output, also with --json
 
 ${b("OUTPUT")}
   Default: user and assistant messages with role labels.

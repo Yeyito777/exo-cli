@@ -6,6 +6,7 @@
 import { readFile } from "node:fs/promises";
 import { extname } from "node:path";
 import type { Connection } from "./conn";
+import type { ToolResultBlock } from "./shared/messages";
 import type {
   ProviderId,
   ModelId,
@@ -16,6 +17,7 @@ import type {
   ConversationCreatedEvent,
   ConversationsListEvent,
   TasksListEvent,
+  ToolOutputsLoadedEvent,
   ConversationLoadedEvent,
   ConversationInfoEvent,
   AckEvent,
@@ -798,6 +800,53 @@ function entriesIncludingPendingAI(event: ConversationLoadedEvent): Conversation
   return [...event.entries, { type: "ai", ...event.pendingAI }];
 }
 
+/** Compact history omits stored tool output. Live blocks already carry their own results. */
+async function fillToolOutputs(
+  conn: Connection, event: ConversationLoadedEvent, entries: ConversationLoadedEvent["entries"], timeout: number,
+) {
+  const results: ToolResultBlock[] = [];
+  for (const entry of entries) {
+    if (entry.type !== "ai" || entry.blocks === event.pendingAI?.blocks) continue;
+    for (const block of entry.blocks) {
+      if (block.type === "tool_result") results.push(block);
+    }
+  }
+  const groups = Map.groupBy(results, block => block.toolCallId);
+  const ids = [...groups.keys()];
+  let missing = 0;
+  // Keep each selection within the daemon's limit, including for unpaged reads.
+  const limit = 50_000;
+  for (let i = 0; i < ids.length; i += limit) {
+    const toolCallIds = ids.slice(i, i + limit);
+    const reqId = nextReqId();
+    const { outputs } = await conn.request<ToolOutputsLoadedEvent>(
+      { type: "load_tool_outputs", reqId, convId: event.convId, toolCallIds },
+      (e): e is ToolOutputsLoadedEvent => e.type === "tool_outputs_loaded" && e.reqId === reqId && e.convId === event.convId,
+      timeout,
+    );
+    const byId = Map.groupBy(outputs, body => body.toolCallId);
+    // Match the daemon's matchToolOutputs rule. A paged read might contain
+    // only one occurrence of an ID that the provider used multiple times.
+    for (const id of toolCallIds) {
+      const blocks = groups.get(id)!;
+      const bodies = byId.get(id) ?? [];
+      const ordered = blocks.length === bodies.length && blocks.every(({ outputRef }, index) =>
+        outputRef === undefined || bodies[index].outputRef === undefined || outputRef === bodies[index].outputRef);
+      if (ordered) {
+        for (let j = 0; j < blocks.length; j++) blocks[j].output = bodies[j].output;
+        continue;
+      }
+      const positions = new Map(bodies.map(body => [body.outputRef, body]));
+      for (const block of blocks) {
+        const body = block.outputRef !== undefined && positions.get(block.outputRef);
+        if (body) block.output = body.output;
+        else missing++;
+      }
+    }
+  }
+  if (missing) process.stderr.write(`exo: ${missing} tool result(s) unavailable or ambiguous\n`);
+}
+
 export async function history(conn: Connection, convId: string, opts: OutputOptions): Promise<number> {
   const event = await loadHistory(conn, convId, opts.timeout, opts.last);
   let entries = entriesIncludingPendingAI(event);
@@ -812,6 +861,7 @@ export async function history(conn: Connection, convId: string, opts: OutputOpti
     }
   }
 
+  if (opts.full && event.toolOutputsIncluded === false) await fillToolOutputs(conn, event, entries, opts.timeout);
   if (opts.json) {
     process.stdout.write(formatEntriesAsJson(entries) + "\n");
   } else {

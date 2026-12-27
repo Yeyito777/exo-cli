@@ -128,6 +128,67 @@ describe("isolated daemon integration", () => {
     });
   });
 
+  test("history --full fetches only displayed results and matches reused IDs by position", async () => {
+    const block = { type: "tool_result", toolCallId: "reused", toolName: "test", isError: false, output: "", outputRef: "4" } as const;
+    await withDaemon((command, socket) => {
+      if (command.type === "load_conversation") {
+        emit(socket, {
+          type: "conversation_loaded", reqId: command.reqId, convId: command.convId,
+          model: "m", effort: "high", contextTokens: null, toolOutputsIncluded: false,
+          entries: [{ type: "ai", metadata: null, blocks: [block] }],
+          pendingAI: { metadata: null, blocks: [{ ...block, toolCallId: "live", output: "in progress" }] },
+        });
+      } else if (command.type === "load_tool_outputs") {
+        emit(socket, {
+          type: "tool_outputs_loaded", reqId: command.reqId, convId: command.convId,
+          outputs: [
+            { toolCallId: "reused", outputRef: "2", output: "earlier turn" },
+            { toolCallId: "reused", outputRef: "4", output: "selected turn" },
+          ],
+        });
+      }
+    }, async ({ args, commands }) => {
+      const read = [...args, "history", "owner", "--last=1", "--timeout=1"];
+      expect(JSON.parse((await runCli([...read, "--json"])).output)[0].blocks[0]).toEqual(block);
+      expect(commands).toHaveLength(1);
+      const text = await runCli([...read, "--full"]);
+      expect(text.output).toContain("selected turn");
+      expect(text.output).not.toContain("earlier turn");
+      expect(text.output).toContain("in progress");
+      const json = await runCli([...read, "--full", "--json"]);
+      expect(JSON.parse(json.output)[0].blocks[0].output).toBe("selected turn");
+      expect(commands).toHaveLength(5);
+      for (const index of [2, 4]) {
+        expect(commands[index]).toMatchObject({ type: "load_tool_outputs", convId: "owner", toolCallIds: ["reused"] });
+      }
+    });
+  });
+
+  test("history warns on ambiguous older results and reports failed output reads", async () => {
+    await withDaemon((command, socket) => {
+      if (command.type === "load_conversation") {
+        const block = { type: "tool_result", toolCallId: "shared", toolName: "test", isError: false, output: "" } as const;
+        emit(socket, {
+          type: "conversation_loaded", reqId: command.reqId, convId: command.convId, toolOutputsIncluded: false,
+          model: "m", effort: "high", contextTokens: null,
+          entries: [{ type: "ai", metadata: null, blocks: [block] }],
+        });
+      } else if (command.type === "load_tool_outputs") {
+        if (command.convId === "failed") emit(socket, { type: "error", reqId: command.reqId, message: "read failed" });
+        else emit(socket, {
+          type: "tool_outputs_loaded", reqId: command.reqId, convId: command.convId,
+          outputs: ["one", "two"].map(output => ({ toolCallId: "shared", output })),
+        });
+      }
+    }, async ({ args }) => {
+      const read = [...args, "history", "--full", "--json", "--timeout=1"];
+      const ambiguous = await runCli([...read, "ambiguous"]);
+      expect(ambiguous.errors).toContain("ambiguous");
+      expect(JSON.parse(ambiguous.output)[0].blocks[0].output).toBe("");
+      expect(await runCli([...read, "failed"])).toEqual({ code: 1, output: "", errors: "Error: read failed\n" });
+    });
+  });
+
   test("tasks requests managed work, optionally scoped to one owner, without changing it", async () => {
     const task = {
       id: "task-1", kind: "background", title: "fixture", ownerConversationId: "owner",

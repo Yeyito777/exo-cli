@@ -73,6 +73,8 @@ export interface ToolCallBlock {
 
 export interface ToolResultBlock {
   type: "tool_result";
+  /** Position within a transcript, for providers that reuse tool call IDs. */
+  outputRef?: string;
   toolCallId: string;
   toolName: string;
   output: string;

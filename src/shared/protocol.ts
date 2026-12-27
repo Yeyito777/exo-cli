@@ -109,6 +109,13 @@ export interface LoadConversationCommand {
   peek?: true;
 }
 
+export interface LoadToolOutputsCommand {
+  type: "load_tool_outputs";
+  reqId?: string;
+  convId: string;
+  toolCallIds: string[];
+}
+
 export interface SetModelCommand {
   delegation?: boolean;
   legacy?: boolean;
@@ -377,6 +384,7 @@ export type Command =
   | ListTasksCommand
   | GetConversationInfoCommand
   | LoadConversationCommand
+  | LoadToolOutputsCommand
   | DeleteConversationCommand
   | RenameConversationCommand
   | GenerateTitleCommand
@@ -547,6 +555,7 @@ export interface ConversationLoadedEvent {
   effort: EffortLevel;
   fastMode?: FastMode;
   historyTotalEntries?: number;
+  toolOutputsIncluded?: boolean;
   /** Requested messages in display order, excluding the currently in-flight assistant snapshot. */
   entries: DisplayEntry[];
   /** Live assistant snapshot for actively streaming conversations. */
@@ -555,6 +564,13 @@ export interface ConversationLoadedEvent {
   contextTokens: number | null;
   /** Messages currently queued for delivery (so the TUI can show shadows). */
   queuedMessages?: QueuedMessageInfo[];
+}
+
+export interface ToolOutputsLoadedEvent {
+  type: "tool_outputs_loaded";
+  reqId?: string;
+  convId: string;
+  outputs: Array<{ toolCallId: string; outputRef?: string; output: string }>;
 }
 
 export interface ConversationUpdatedEvent {
@@ -730,6 +746,7 @@ export type Event =
   | ConversationsListEvent
   | TasksListEvent
   | ConversationLoadedEvent
+  | ToolOutputsLoadedEvent
   | ConversationInfoEvent
   | ConversationUpdatedEvent
   | ConversationDeletedEvent
