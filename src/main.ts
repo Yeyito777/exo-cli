@@ -34,9 +34,13 @@ async function main(): Promise<number> {
   }
   if (args.version) { process.stdout.write(`exo ${version}\n`); return 0; }
   if (args.wantsHelp || args.subcommand === "help") {
-    const topic = args.subcommand === "help" ? args.positionals[0] : args.subcommand;
-    if (topic && hasCommandHelp(topic)) printCommandHelp(topic);
-    else printHelp();
+    const topic = args.subcommand === "help" ? args.positionals[0] : args.subcommand ?? args.positionals[0];
+    if (!topic || topic === "help") printHelp();
+    else if (hasCommandHelp(topic)) printCommandHelp(topic);
+    else {
+      process.stderr.write(`Unknown command: ${topic}. Run exo -h to list commands.\n`);
+      return 1;
+    }
     return 0;
   }
   if (!args.subcommand) {

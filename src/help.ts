@@ -277,9 +277,8 @@ ${b("USAGE")}
   exo folder rm record/clips              Delete a folder recursively
 
 ${b("FLAGS")}
-${INSTANCE_FLAG_SUMMARY}
+${READ_FLAGS}
   --json                            Output as JSON
-  --timeout <sec>                   Max wait time for mutations (default 300)
 
 ${b("SUBCOMMANDS")}
   ls [path]                         List direct children of path
@@ -430,7 +429,7 @@ ${b("USAGE")}
   exo usage announce claude --clear
 
 ${b("FLAGS")}
-${INSTANCE_FLAG_SUMMARY}
+${READ_FLAGS}
   --by <time>                       When it is due: ISO 8601 with an offset (Z, -08:00)
   --url <url>                       Where it was announced
   --note <text>                     A short note
@@ -517,7 +516,7 @@ const HELP_ALIASES: Record<string, string> = {
 };
 
 function resolveHelp(command: string): string {
-  return HELP_ALIASES[command] ?? command;
+  return Object.hasOwn(HELP_ALIASES, command) ? HELP_ALIASES[command] : command;
 }
 
 export function printCommandHelp(command: string): void {
@@ -532,5 +531,5 @@ export function printCommandHelp(command: string): void {
 
 export function hasCommandHelp(command: string): boolean {
   const resolved = resolveHelp(command);
-  return resolved in COMMAND_HELP;
+  return Object.hasOwn(COMMAND_HELP, resolved);
 }

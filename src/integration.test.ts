@@ -35,12 +35,24 @@ describe("isolated daemon integration", () => {
   });
 
   test("read command help lists timeouts and conversation filters", async () => {
-    for (const name of ["list", "jobs", "models", "status", "tasks", "history", "info"]) {
+    for (const name of ["list", "jobs", "models", "status", "tasks", "history", "info", "folder", "usage"]) {
       const result = await runCli([name, "--help"]);
       expect(result.output).toContain("--timeout");
+      expect(result.output).not.toContain("Max wait time for mutations");
       if (["tasks", "history", "info"].includes(name)) expect(result.output).toContain("--conv");
     }
     expect((await runCli(["help", "tasks"])).output).toContain("owner conversation ID");
+  });
+
+  test("missing help topics fail instead of printing unrelated help", async () => {
+    for (const args of [["help", "missing"], ["missing", "--help"], ["help", "constructor"]]) {
+      const result = await runCli(args);
+      expect(result.code).toBe(1);
+      expect(result.errors).toContain("Unknown command");
+      expect(result.output).toBe("");
+    }
+    expect((await runCli(["help", "ls"])).output).toContain("exo list");
+    expect((await runCli(["help"])).code).toBe(0);
   });
 
   test("foreground JSON/NDJSON/ID output remains parseable including busy fallback", async () => {
