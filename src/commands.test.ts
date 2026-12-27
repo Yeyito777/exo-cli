@@ -56,7 +56,7 @@ function connectionReturning(event: ConversationLoadedEvent, last?: number): Con
     request: async (command: Command, match: (event: Event) => boolean) => {
       expect(command).toEqual({
         type: "load_conversation", convId: event.convId, reqId: expect.any(String),
-        ...(last === undefined ? {} : { turns: last, peek: true }),
+        peek: true, ...(last === undefined ? {} : { turns: last }),
       });
       const response = { ...event, reqId: command.reqId };
       expect(match(response)).toBe(true);

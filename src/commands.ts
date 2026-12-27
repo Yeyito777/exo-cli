@@ -691,7 +691,8 @@ export async function folderRemove(conn: Connection, path: string, opts: OutputO
 async function loadHistory(conn: Connection, convId: string, timeout: number, last?: number) {
   const reqId = nextReqId();
   return conn.request<ConversationLoadedEvent>(
-    { type: "load_conversation", reqId, convId, ...(last === undefined ? {} : { turns: last, peek: true }) },
+    // Opening even an unpaged transcript would subscribe and clear unread.
+    { type: "load_conversation", reqId, convId, peek: true, ...(last === undefined ? {} : { turns: last }) },
     (e): e is ConversationLoadedEvent => e.type === "conversation_loaded" && e.reqId === reqId,
     timeout,
   );
