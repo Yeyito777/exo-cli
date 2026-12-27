@@ -34,6 +34,15 @@ describe("isolated daemon integration", () => {
     }
   });
 
+  test("read command help lists timeouts and conversation filters", async () => {
+    for (const name of ["list", "jobs", "models", "status", "tasks", "history", "info"]) {
+      const result = await runCli([name, "--help"]);
+      expect(result.output).toContain("--timeout");
+      if (["tasks", "history", "info"].includes(name)) expect(result.output).toContain("--conv");
+    }
+    expect((await runCli(["help", "tasks"])).output).toContain("owner conversation ID");
+  });
+
   test("foreground JSON/NDJSON/ID output remains parseable including busy fallback", async () => {
     for (const busy of [false, true]) for (const flag of ["--json", "--stream", "--id"]) {
       await withDaemon((command, socket) => {
@@ -103,6 +112,48 @@ describe("isolated daemon integration", () => {
         });
       });
     }
+  });
+
+  test("info and history report missing conversations without retrying or timing out", async () => {
+    await withDaemon((command, socket) => {
+      emit(socket, { type: "error", reqId: command.reqId, message: "Conversation missing not found" });
+    }, async ({ args, commands }) => {
+      for (const name of ["info", "history"]) {
+        const result = await runCli([...args, name, "-c", "missing", "--json", "--timeout", "1"]);
+        expect(result).toEqual({ code: 1, output: "", errors: "Error: Conversation missing not found\n" });
+      }
+      expect(commands.map(c => c.type)).toEqual(["get_conversation_info", "load_conversation"]);
+      expect(commands[0]).toMatchObject({ convId: "missing" });
+      expect(commands[1]).toMatchObject({ convId: "missing", peek: true });
+    });
+  });
+
+  test("tasks requests managed work, optionally scoped to one owner, without changing it", async () => {
+    const task = {
+      id: "task-1", kind: "background", title: "fixture", ownerConversationId: "owner",
+      startedAt: 1, status: "running", pid: 42, outputPath: "fixture.log",
+    } as const;
+    await withDaemon((command, socket) => {
+      emit(socket, { type: "tasks_list", reqId: "unrelated", tasks: [] });
+      emit(socket, { type: "tasks_list", reqId: command.reqId, tasks: [task] });
+    }, async ({ args, commands }) => {
+      const all = await runCli([...args, "tasks", "--timeout=1", "--json"]);
+      expect(all.code).toBe(0);
+      expect(JSON.parse(all.output)).toEqual([task]);
+      for (const filter of [["owner"], ["-c", "owner"]]) {
+        const scoped = await runCli([...args, "tasks", ...filter, "--timeout=1"]);
+        expect(scoped.code).toBe(0);
+        expect(scoped.output).toContain("task-1  background  running  owner  fixture");
+      }
+      for (const bad of [[""], ["a", "b"], ["a", "--conv=b"]]) {
+        expect((await runCli([...args, "tasks", ...bad])).code).not.toBe(0);
+      }
+      expect(commands).toEqual([
+        { type: "list_tasks", reqId: expect.any(String) },
+        { type: "list_tasks", reqId: expect.any(String), convId: "owner" },
+        { type: "list_tasks", reqId: expect.any(String), convId: "owner" },
+      ]);
+    });
   });
 
   test("reads model capabilities from the daemon rather than a hardcoded generation", async () => {

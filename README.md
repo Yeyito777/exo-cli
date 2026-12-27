@@ -17,6 +17,8 @@ this external CLI when you need to:
 ```sh
 exo status --instance browse-links
 exo list --instance browse-links
+exo tasks
+exo tasks <conversation-id> --json
 exo history <conversation-id> --instance browse-links
 exo history <conversation-id> --last 3 --json
 exo transcribe recording.wav --mime-type audio/wav
@@ -39,6 +41,10 @@ custom secondary LLM system prompt comes from `--system-file PATH`, since stdin
 is reserved for the primary prompt.
 
 Run `exo -h` for the complete command reference.
+
+`exo tasks` lists managed background work, subagents and Chrono tasks.
+`exo jobs` lists running or unread conversations. For `tasks`, `info` and
+`history`, `-c ID` or `--conv ID` can replace the positional conversation ID.
 
 What `send` and `queue` deliver is never shown as the owner's own message: the
 daemon stores it as an automated Exo delegation, from the conversation running

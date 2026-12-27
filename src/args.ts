@@ -3,7 +3,7 @@ import { EFFORT_LEVELS } from "./shared/messages";
 import type { EffortLevel, FastMode, ModelId, ProviderId } from "./shared/protocol";
 
 const COMMANDS = new Set([
-  "send", "list", "jobs", "models", "folder", "info", "history", "delete", "abort",
+  "send", "list", "jobs", "tasks", "models", "folder", "info", "history", "delete", "abort",
   "queue", "rename", "generate-title", "llm", "transcribe", "status", "run", "usage", "help",
 ]);
 const APP_LIFETIMES = ["saved", "temporary", "ephemeral"] as const;
@@ -194,6 +194,14 @@ export function parseArgs(argv: string[]): ParsedArgs {
   if (result.detach && result.foreground) return fail("--detach and --foreground cannot be combined");
   if (result.notifyParent && result.noNotify) return fail("--notify-parent and --no-notify cannot be combined");
   const command = result.subcommand;
+  if (command === "info" || command === "history" || command === "tasks") {
+    if (result.conv) {
+      if (result.positionals.length) return fail("Choose either a positional conversation ID or --conv");
+      result.positionals.push(result.conv);
+      result.conv = null;
+    }
+    if (result.positionals.some(id => !id.trim())) return fail("Conversation ID must not be empty");
+  }
   if (result.last !== undefined && command !== "history") return fail("--last is only valid with exo history");
   if (result.conv && (result.folderPath || result.autoTitle || result.newConversationId)) {
     return fail("--folder, --auto-title, and --new-conversation-id are only valid when creating a new conversation");

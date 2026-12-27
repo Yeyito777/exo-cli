@@ -1,7 +1,7 @@
 /** Stateless shell client for debugging/administering exocortexd instances. */
 import { Connection } from "./conn";
 import {
-  send, list, jobs, models, folderList, folderTree, folderMkdir, folderMove,
+  send, list, jobs, tasks, models, folderList, folderTree, folderMkdir, folderMove,
   folderRemove, info, history, deleteConversation, abort, queue, rename,
   generateTitle, llm, transcribeAudio, status, type OutputOptions,
 } from "./commands";
@@ -67,6 +67,8 @@ async function main(): Promise<number> {
       payload = await readExactStdin("queue message");
     } else if (["info", "history", "delete", "abort", "generate-title", "transcribe"].includes(args.subcommand)) {
       if (args.positionals.length !== 1) throw new Error(`Usage: exo ${args.subcommand} <${args.subcommand === "transcribe" ? "audio-file" : "convId"}>`);
+    } else if (args.subcommand === "tasks") {
+      if (args.positionals.length > 1) throw new Error("Usage: exo tasks [convId]");
     } else if (args.subcommand === "rename") {
       if (args.positionals.length < 2) throw new Error("Usage: exo rename <convId> <title>");
     } else if (args.subcommand === "folder") {
@@ -127,6 +129,7 @@ async function main(): Promise<number> {
         json: args.json, timeout: args.timeout,
       });
       case "jobs": return await jobs(conn, opts);
+      case "tasks": return await tasks(conn, id, opts);
       case "models": return await models(conn, opts);
       case "status": return await status(conn, opts);
       case "info": return await info(conn, id, opts);

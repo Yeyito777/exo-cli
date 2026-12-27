@@ -88,6 +88,12 @@ export interface ListConversationsCommand {
   reqId?: string;
 }
 
+export interface ListTasksCommand {
+  type: "list_tasks";
+  reqId?: string;
+  convId?: string;
+}
+
 /** Read one conversation without loading its history, subscribing or changing unread state. */
 export interface GetConversationInfoCommand {
   type: "get_conversation_info";
@@ -368,6 +374,7 @@ export type Command =
   | SubscribeCommand
   | UnsubscribeCommand
   | ListConversationsCommand
+  | ListTasksCommand
   | GetConversationInfoCommand
   | LoadConversationCommand
   | DeleteConversationCommand
@@ -485,6 +492,19 @@ export interface MessageCompleteEvent {
 export interface UsageUpdateEvent {
   type: "usage_update";
   usage: UsageData | null;
+}
+
+export interface TasksListEvent {
+  type: "tasks_list";
+  reqId?: string;
+  tasks: Array<{
+    id: string;
+    ownerConversationId: string;
+    kind: "subagent" | "background" | "chrono";
+    status: "running" | "stopping";
+    title: string;
+    startedAt: number;
+  }>;
 }
 
 export interface ConversationsListEvent {
@@ -708,6 +728,7 @@ export type Event =
   | MessageCompleteEvent
   | UsageUpdateEvent
   | ConversationsListEvent
+  | TasksListEvent
   | ConversationLoadedEvent
   | ConversationInfoEvent
   | ConversationUpdatedEvent

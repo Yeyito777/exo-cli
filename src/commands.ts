@@ -15,6 +15,7 @@ import type {
   PongEvent,
   ConversationCreatedEvent,
   ConversationsListEvent,
+  TasksListEvent,
   ConversationLoadedEvent,
   ConversationInfoEvent,
   AckEvent,
@@ -501,6 +502,22 @@ export async function jobs(conn: Connection, opts: OutputOptions): Promise<numbe
 
   for (const { conversation, status } of activeJobs) {
     process.stdout.write(`${conversation.id}  ${status}  ${conversation.title || "(untitled)"}\n`);
+  }
+  return 0;
+}
+
+/** Managed tasks are separate from streaming/unread conversation jobs. */
+export async function tasks(conn: Connection, convId: string | undefined, opts: OutputOptions): Promise<number> {
+  const reqId = nextReqId();
+  const event = await conn.request<TasksListEvent>(
+    { type: "list_tasks", reqId, convId },
+    (e): e is TasksListEvent => e.type === "tasks_list" && e.reqId === reqId,
+    opts.timeout,
+  );
+  if (opts.json) process.stdout.write(JSON.stringify(event.tasks) + "\n");
+  else if (!event.tasks.length) process.stdout.write("No active tasks.\n");
+  else for (const task of event.tasks) {
+    process.stdout.write(`${task.id}  ${task.kind}  ${task.status}  ${task.ownerConversationId}  ${task.title}\n`);
   }
   return 0;
 }

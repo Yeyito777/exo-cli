@@ -10,6 +10,12 @@ const b = (s: string) => `\x1b[1m${s}\x1b[0m`;
 const INSTANCE_FLAG_SUMMARY = `  --instance <worktree>             Target another worktree daemon instance
   --repo-root <path>                Select the daemon source/install root`;
 
+const READ_FLAGS = `${INSTANCE_FLAG_SUMMARY}
+  --timeout <sec>                   Max wait per connection or request (default 300)`;
+
+const CONVERSATION_READ_FLAGS = `${READ_FLAGS}
+  -c, --conv <id>                   Use instead of a positional conversation ID`;
+
 const MODEL_FLAG_SUMMARY = `  --model <spec>                    Model ID or latest size alias: openai/astra | openai/sol
   --legacy                         Explicitly allow older delegation models
   --effort <level>                  none | minimal | low | medium | high | xhigh | max | ultra | persistent
@@ -55,6 +61,7 @@ ${b("COMMANDS")}
   send                              Send stdin message to the AI
   list                              List conversations
   jobs                              List running/done conversation jobs
+  tasks [id]                        List managed tasks, optionally by owner conversation
   models                            Read daemon provider/model capabilities
   info <id>                         Conversation metadata
   history <id> [--last N]           Conversation history
@@ -190,7 +197,7 @@ ${b("USAGE")}
   exo models --json
 
 ${b("FLAGS")}
-${INSTANCE_FLAG_SUMMARY}
+${READ_FLAGS}
   --json                            Output the provider catalog as JSON
 `,
 
@@ -206,7 +213,7 @@ ${b("USAGE")}
   exo list --apps --saved --app nvim
 
 ${b("FLAGS")}
-${INSTANCE_FLAG_SUMMARY}
+${READ_FLAGS}
   --json                            Output as JSON array
   --apps                            List app conversations instead (app API)
   --saved                           With --apps: include saved ones
@@ -228,13 +235,30 @@ ${b("USAGE")}
   exo jobs --json
 
 ${b("FLAGS")}
-${INSTANCE_FLAG_SUMMARY}
+${READ_FLAGS}
   --json                            Output as JSON array
 
 ${b("OUTPUT")}
   Conversation ID, status (running or done), and title.
 `,
 
+
+  tasks: `${b("exo tasks")} [convId] [flags]
+
+List active background tasks, subagents and Chrono work. Omit the owner
+conversation ID to list all managed tasks. For conversation status, use exo jobs.
+
+${b("USAGE")}
+  exo tasks
+  exo tasks <convId> --json
+
+${b("FLAGS")}
+${CONVERSATION_READ_FLAGS}
+  --json                            Output the daemon's task records as a JSON array
+
+${b("OUTPUT")}
+  Task ID, kind, status, owner conversation ID and title.
+`,
 
   folder: `${b("exo folder")} <ls|tree|mkdir|mv|rm> [...]
 
@@ -274,7 +298,7 @@ ${b("USAGE")}
   exo info <convId> --json
 
 ${b("FLAGS")}
-${INSTANCE_FLAG_SUMMARY}
+${CONVERSATION_READ_FLAGS}
   --json                            Output as JSON object
 
 ${b("OUTPUT")}
@@ -292,7 +316,7 @@ ${b("USAGE")}
   exo history <convId> --json
 
 ${b("FLAGS")}
-${INSTANCE_FLAG_SUMMARY}
+${CONVERSATION_READ_FLAGS}
   --last N                          Newest N user turns (1–100) with their replies
   --json                            Output as JSON array of display entries
   --full                            Include thinking blocks and tool results
@@ -423,7 +447,7 @@ ${b("USAGE")}
   exo status --json
 
 ${b("FLAGS")}
-${INSTANCE_FLAG_SUMMARY}
+${READ_FLAGS}
   --json                            Output as JSON object
 
 ${b("OUTPUT")}
